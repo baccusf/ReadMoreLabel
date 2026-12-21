@@ -10,15 +10,17 @@
 
 [한국어](README-ko.md) | [English](README.md) | **日本語**
 
-## 🆕 v0.2.0 新機能
+## 🆕 v0.3.0 新機能
 
-### バグ修正
-- **newLine位置でのellipsis問題を修正**: `.newLine`位置を使用する際に省略記号（ellipsis）が表示されない問題を解決
-- **テキスト切り取りの改善**: 改行前に省略記号を正しく表示するように切り取りアルゴリズムを改善
+### 新機能
+- **SwiftUIネイティブサポート（`ReadMoreText`）**: TextKit 2コアエンジンを共有するSwiftUI専用コンポーネントを追加（`.end`インライン / `.newLine`ネイティブボタン対応）
+- **折りたたみ機能（`readLessText`）**: UIKit `ReadMoreLabel`とSwiftUI `ReadMoreText`の両方でオプションの折りたたみに対応
+- **アクセシビリティ & Dynamic Type**: VoiceOver `accessibilityActivate`・カスタムアクションおよびシステム文字サイズ変更への自動対応
 
-### 改善点
-- **より良いコード構成**: 保守性向上のための内部構造のリファクタリング
-- **カスタマイズの強化**: `.end`と`.newLine`の両方の位置で`ellipsisText`の完全なカスタマイズをサポート
+### バグ修正・パフォーマンス最適化
+- **安定性の向上**: 空文字/`nil`クラッシュ修正、レイアウト前の`setExpanded(true)`保持、改行（`\n`）マルチラインオフセット修正、絵文字境界保護、`NSAttributedString`部分スタイル保持
+- **パフォーマンス最適化**: `TextTruncationEngine`コア分離、キャッシュ導入、レイアウト更新のバッチ処理、CoreTextによるsuffix幅計測、SwiftUI CJK改行精度補正
+- **Swift 6.0対応**: `Package.swift`を`swift-tools-version: 6.0`（Swift 6 language mode）にアップグレードし、24件のユニットテストを拡充
 
 ## 🎬 デモ
 
@@ -44,9 +46,11 @@
 - **滑らかなアニメーション**: 内蔵の展開/折りたたみアニメーションとデリゲートコールバック
 - **カスタマイズ可能な外観**: 「続きを読む」テキストに対するNSAttributedStringスタイリングをサポート
 - **柔軟な設定**: `numberOfLines = 0`で「続きを読む」機能の無効化が可能
+- **SwiftUIネイティブサポート（`ReadMoreText`）**: TextKit 2コアエンジンを共有するSwiftUIコンポーネントを提供
+- **折りたたみ機能（`readLessText`）**: 展開後に再度折りたためるオプションテキストをサポート
+- **アクセシビリティ & Dynamic Type**: VoiceOverアクションおよびDynamic Type自動更新に対応
 - **UILabel互換性**: 最小限のコード変更で既存のUILabelを置き換え可能
-- **Interface Builderサポート**: IBDesignableとIBInspectableプロパティをサポート
-- **安全なAPI設計**: 継承されたUILabelプロパティの直接変更を防止
+- **Interface Builderサポート**: `@IBDesignable`をサポート
 
 ## 🚀 インストール
 
@@ -54,14 +58,14 @@
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.2.1")
+    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.3.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'ReadMoreLabel', '~> 0.2.1'
+pod 'ReadMoreLabel', '~> 0.3.0'
 ```
 
 ### 手動インストール

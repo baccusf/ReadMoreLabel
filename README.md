@@ -10,15 +10,17 @@ A powerful and flexible UILabel subclass that provides "Read More" functionality
 
 [한국어](README-ko.md) | [日本語](README-ja.md) | **English**
 
-## 🆕 What's New in v0.2.0
+## 🆕 What's New in v0.3.0
 
-### Bug Fixes
-- **Fixed ellipsis issue in newLine position**: Resolved an issue where ellipsis text was not displayed when using `.newLine` position
-- **Improved text truncation**: Enhanced the truncation algorithm to properly show ellipsis before line breaks
+### New Features
+- **Native SwiftUI Support (`ReadMoreText`)**: Added a SwiftUI-native component sharing the TextKit 2 core engine with inline (`.end`) and native button (`.newLine`) support
+- **Optional Read Less (`readLessText`)**: Added collapsible support for both UIKit `ReadMoreLabel` and SwiftUI `ReadMoreText`
+- **VoiceOver & Dynamic Type**: Added `accessibilityActivate`, custom accessibility actions, and automatic Dynamic Type refresh
 
-### Improvements
-- **Better code organization**: Refactored internal structure for improved maintainability
-- **Enhanced customization**: Full support for `ellipsisText` customization in both `.end` and `.newLine` positions
+### Bug Fixes & Performance
+- **Stability fixes**: Fixed empty/nil text crash, pre-layout `setExpanded(true)` state preservation, multiline `\n` truncation offsets, composed emoji boundaries, and per-range `NSAttributedString` style preservation
+- **Performance optimizations**: Extracted `TextTruncationEngine` with bounded truncation caching, coalesced layout updates, CoreText suffix width measurement, and SwiftUI Hangul/CJK fit verification
+- **Swift 6.0 Ready**: Upgraded `Package.swift` to `swift-tools-version: 6.0` with Swift 6 language mode and expanded unit test coverage (24 tests)
 
 ## 🎬 Demo
 
@@ -56,14 +58,14 @@ A powerful and flexible UILabel subclass that provides "Read More" functionality
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.2.1")
+    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.3.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'ReadMoreLabel', '~> 0.2.1'
+pod 'ReadMoreLabel', '~> 0.3.0'
 ```
 
 ### Manual Installation

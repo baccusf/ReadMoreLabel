@@ -10,15 +10,17 @@
 
 [English](README.md) | [日本語](README-ja.md) | **한국어**
 
-## 🆕 v0.2.0 새로운 기능
+## 🆕 v0.3.0 새로운 기능
 
-### 버그 수정
-- **newLine 위치에서 ellipsis 문제 수정**: `.newLine` 위치를 사용할 때 말줄임표(ellipsis)가 표시되지 않던 문제 해결
-- **텍스트 자르기 개선**: 줄바꿈 전에 말줄임표를 올바르게 표시하도록 자르기 알고리즘 개선
+### 신규 기능
+- **SwiftUI 네이티브 지원 (`ReadMoreText`)**: TextKit 2 코어 엔진을 공유하는 SwiftUI 전용 컴포넌트 추가 (`.end` 인라인 링크 / `.newLine` 네이티브 버튼 지원)
+- **접기 기능 (`readLessText`)**: UIKit `ReadMoreLabel`과 SwiftUI `ReadMoreText` 모두에서 선택적 접기 지원
+- **접근성 & Dynamic Type**: VoiceOver `accessibilityActivate` / 커스텀 액션 및 시스템 글자 크기 변경 자동 반영
 
-### 개선 사항
-- **더 나은 코드 구성**: 유지보수성 향상을 위한 내부 구조 리팩토링
-- **향상된 커스터마이징**: `.end`와 `.newLine` 위치 모두에서 `ellipsisText` 완전 커스터마이징 지원
+### 버그 수정 및 성능 최적화
+- **안정성 개선**: 빈 문자열/`nil` 크래시 수정, 레이아웃 전 `setExpanded(true)` 상태 보존, 줄바꿈(`\n`) 멀티라인 오프셋 수정, 복합 이모지 경계 보호, `NSAttributedString` 부분 스타일 보존
+- **성능 최적화**: `TextTruncationEngine` 코어 분리, 결과 캐싱, Dirty Flag 배치 업데이트, CoreText suffix 폭 측정, SwiftUI 한글/CJK 줄바꿈 정밀 보정 적용
+- **Swift 6.0 전환**: `Package.swift`를 `swift-tools-version: 6.0`(Swift 6 language mode)으로 업그레이드 및 단위 테스트 24종 확충
 
 ## 🎬 데모
 
@@ -56,14 +58,14 @@
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.2.1")
+    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.3.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'ReadMoreLabel', '~> 0.2.1'
+pod 'ReadMoreLabel', '~> 0.3.0'
 ```
 
 ### 수동 설치

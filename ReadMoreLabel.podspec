@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
   spec.name         = "ReadMoreLabel"
-  spec.version      = "0.2.1"
+  spec.version      = "0.3.0"
   spec.summary      = "An expandable UILabel and SwiftUI ReadMoreText with read more/less functionality using TextKit 2"
   spec.description  = <<-DESC
     ReadMoreLabel provides both a UIKit UILabel subclass (ReadMoreLabel) and a native SwiftUI view (ReadMoreText)
