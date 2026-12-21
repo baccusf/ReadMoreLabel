@@ -26,6 +26,7 @@
 		A97B0FDC2E7586FD0073EE43 /* MainViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97B0FD72E7586FD0073EE43 /* MainViewModel.swift */; };
 		A97B0FE52E7588280073EE43 /* NavigationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97B0FE32E7588280073EE43 /* NavigationService.swift */; };
 		A97B0FE62E7588280073EE43 /* CellStyleProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97B0FE22E7588280073EE43 /* CellStyleProvider.swift */; };
+		B1A2C3D42E80000100123456 /* SwiftUIExampleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A2C3D42E80000200123456 /* SwiftUIExampleView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +50,7 @@
 		A97B0FD72E7586FD0073EE43 /* MainViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewModel.swift; sourceTree = "<group>"; };
 		A97B0FE22E7588280073EE43 /* CellStyleProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CellStyleProvider.swift; sourceTree = "<group>"; };
 		A97B0FE32E7588280073EE43 /* NavigationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationService.swift; sourceTree = "<group>"; };
+		B1A2C3D42E80000200123456 /* SwiftUIExampleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIExampleView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +90,7 @@
 				A97B0FE42E7588280073EE43 /* Services */,
 				A97B0FD92E7586FD0073EE43 /* ViewModels */,
 				A97B0FD12E7584510073EE43 /* Performance */,
+				B1A2C3D42E80000300123456 /* SwiftUIExamples */,
 				A97B0FC82E7581E90073EE43 /* TableViewExamples */,
 				A97B0FC92E7581F70073EE43 /* Animation Examples */,
 				2B1A3E522A8B5C1E00123456 /* Main.storyboard */,
@@ -143,6 +146,14 @@
 				A97B0FE32E7588280073EE43 /* NavigationService.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		B1A2C3D42E80000300123456 /* SwiftUIExamples */ = {
+			isa = PBXGroup;
+			children = (
+				B1A2C3D42E80000200123456 /* SwiftUIExampleView.swift */,
+			);
+			path = SwiftUIExamples;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -236,6 +247,7 @@
 				A97B0FE52E7588280073EE43 /* NavigationService.swift in Sources */,
 				A97B0FE62E7588280073EE43 /* CellStyleProvider.swift in Sources */,
 				A97B0FD52E7584510073EE43 /* MemoryProfiler.swift in Sources */,
+				B1A2C3D42E80000100123456 /* SwiftUIExampleView.swift in Sources */,
 				2B1A3E4F2A8B5C1E00123456 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

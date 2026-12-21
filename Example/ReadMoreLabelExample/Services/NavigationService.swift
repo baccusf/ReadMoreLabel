@@ -1,9 +1,11 @@
 import Foundation
+import SwiftUI
 import UIKit
 
 // MARK: - Navigation Service
 
 /// Single Responsibility: Navigation logic and view controller coordination
+@MainActor
 final class NavigationService {
 
     // MARK: - Private Properties
@@ -17,6 +19,11 @@ final class NavigationService {
     }
 
     // MARK: - Public Interface
+
+    func navigateToSwiftUIExamples() {
+        let hostingController = UIHostingController(rootView: SwiftUIExampleView())
+        navigationController?.pushViewController(hostingController, animated: true)
+    }
 
     func navigateToTableViewExamples() {
         let tableViewController = TableViewController()

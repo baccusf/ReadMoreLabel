@@ -7,6 +7,7 @@ class TableViewController: UIViewController {
     
     private let tableView = UITableView()
     private let viewModel = TableViewModel()
+    private var cachedRowHeights: [Int: CGFloat] = [:]
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -19,6 +20,7 @@ class TableViewController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
 
         coordinator.animate(alongsideTransition: { _ in
+            self.cachedRowHeights.removeAll()
             self.refreshTableLayout()
         })
     }
@@ -122,6 +124,14 @@ extension TableViewController: UITableViewDataSource {
 // MARK: - UITableViewDelegate
 
 extension TableViewController: UITableViewDelegate {
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        cachedRowHeights[indexPath.row] = cell.frame.height
+    }
+
+    func tableView(_ tableView: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {
+        cachedRowHeights[indexPath.row] ?? 120
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
     }
@@ -141,6 +151,7 @@ extension TableViewController: ReadMoreLabelDelegate {
         }
 
         // ViewModel을 통해 상태 업데이트
+        cachedRowHeights.removeValue(forKey: indexPath.row)
         viewModel.updateExpandedState(at: indexPath.row, isExpanded: isExpanded)
 
         // 테이블 뷰 업데이트 (높이 변경 반영)
