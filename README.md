@@ -1,6 +1,6 @@
 # ReadMoreLabel
 
-[![Swift](https://img.shields.io/badge/Swift-5.0+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
 [![iOS](https://img.shields.io/badge/iOS-16.0+-blue.svg)](https://developer.apple.com/ios/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Claude](https://img.shields.io/badge/Built_with-Claude-purple.svg)](https://claude.ai)
@@ -10,15 +10,17 @@ A powerful and flexible UILabel subclass that provides "Read More" functionality
 
 [한국어](README-ko.md) | [日本語](README-ja.md) | **English**
 
-## 🆕 What's New in v0.2.0
+## 🆕 What's New in v0.3.0
 
-### Bug Fixes
-- **Fixed ellipsis issue in newLine position**: Resolved an issue where ellipsis text was not displayed when using `.newLine` position
-- **Improved text truncation**: Enhanced the truncation algorithm to properly show ellipsis before line breaks
+### New Features
+- **Native SwiftUI Support (`ReadMoreText`)**: Added a SwiftUI-native component sharing the TextKit 2 core engine with inline (`.end`) and native button (`.newLine`) support
+- **Optional Read Less (`readLessText`)**: Added collapsible support for both UIKit `ReadMoreLabel` and SwiftUI `ReadMoreText`
+- **VoiceOver & Dynamic Type**: Added `accessibilityActivate`, custom accessibility actions, and automatic Dynamic Type refresh
 
-### Improvements
-- **Better code organization**: Refactored internal structure for improved maintainability
-- **Enhanced customization**: Full support for `ellipsisText` customization in both `.end` and `.newLine` positions
+### Bug Fixes & Performance
+- **Stability fixes**: Fixed empty/nil text crash, pre-layout `setExpanded(true)` state preservation, multiline `\n` truncation offsets, composed emoji boundaries, and per-range `NSAttributedString` style preservation
+- **Performance optimizations**: Extracted `TextTruncationEngine` with bounded truncation caching, coalesced layout updates, CoreText suffix width measurement, and SwiftUI Hangul/CJK fit verification
+- **Swift 6.0 Ready**: Upgraded `Package.swift` to `swift-tools-version: 6.0` with Swift 6 language mode and expanded unit test coverage (24 tests)
 
 ## 🎬 Demo
 
@@ -44,9 +46,11 @@ A powerful and flexible UILabel subclass that provides "Read More" functionality
 - **Smooth Animations**: Built-in expand/collapse animations with delegate callbacks
 - **Customizable Appearance**: Support for NSAttributedString styling on "Read More" text
 - **Flexible Configuration**: Disable "Read More" functionality by setting `numberOfLines = 0`
+- **Native SwiftUI Support (`ReadMoreText`)**: SwiftUI component sharing the same TextKit 2 core truncation engine
+- **Optional Read Less (`readLessText`)**: Collapsible text support when expanded
+- **Accessibility & Dynamic Type**: Built-in VoiceOver actions (`accessibilityActivate` / custom actions) and Dynamic Type updates
 - **UILabel Compatibility**: Drop-in replacement with minimal code changes
-- **Interface Builder Support**: IBDesignable with IBInspectable properties
-- **Safe API Design**: Prevents direct modification of inherited UILabel properties
+- **Interface Builder Support**: `@IBDesignable` support
 
 ## 🚀 Installation
 
@@ -54,14 +58,14 @@ A powerful and flexible UILabel subclass that provides "Read More" functionality
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.2.1")
+    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.3.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'ReadMoreLabel', '~> 0.2.1'
+pod 'ReadMoreLabel', '~> 0.3.0'
 ```
 
 ### Manual Installation
@@ -151,6 +155,34 @@ if readMoreLabel.isExpandable {
 }
 ```
 
+### SwiftUI Usage (`ReadMoreText`)
+
+```swift
+import ReadMoreLabel
+import SwiftUI
+
+struct ContentView: View {
+    @State private var isExpanded = false
+
+    var body: some View {
+        // 1. Uncontrolled (internal state)
+        ReadMoreText("Your long text content here...")
+            .collapsedLineLimit(3)
+            .readMoreText("Read More..", color: .blue)
+            .readLessText("Read Less", color: .blue)
+
+        // 2. Controlled (external binding for Lists / Expand All)
+        ReadMoreText("Your long text content here...", isExpanded: $isExpanded)
+            .collapsedLineLimit(3)
+            .readMoreText("Read More..", color: .blue)
+            .readLessText("Read Less", color: .blue)
+            .ellipsisText("..")
+            .readMorePosition(.end) // .end or .newLine
+            .expandAnimation(.easeInOut(duration: 0.25))
+    }
+}
+```
+
 ### Disable "Read More" Functionality
 
 ```swift
@@ -166,9 +198,11 @@ readMoreLabel.numberOfLines = 0
 |----------|------|-------------|---------|
 | `numberOfLines` | `Int` | Number of lines to show when collapsed (0 = unlimited) | `3` |
 | `readMoreText` | `NSAttributedString` | Customizable "Read More" text with styling | `"Read More.."` |
+| `readLessText` | `NSAttributedString?` | Optional "Read Less" text appended when expanded | `nil` |
 | `ellipsisText` | `NSAttributedString` | Customizable ellipsis text before "Read More" | `".."` |
 | `readMorePosition` | `ReadMoreLabel.Position` | Position of "Read More" text (`.end`, `.newLine`) | `.end` |
-| `isExpanded` | `Bool` | Current expansion state (read-only) | `false` |
+| `hitSlop` | `CGFloat` | Extra touch target padding around interactive text (pt) | `8` |
+| `isExpanded` | `Bool` | Current expansion state (read/write) | `false` |
 | `isExpandable` | `Bool` | Whether text can be expanded (read-only) | `computed` |
 | `delegate` | `ReadMoreLabelDelegate?` | Delegate for expansion events | `nil` |
 
@@ -336,8 +370,8 @@ extension ViewController: ReadMoreLabelDelegate {
 ## 🛠 Requirements
 
 - iOS 16.0+
-- Swift 5.0+
-- Xcode 13.0+
+- Swift 6.0+
+- Xcode 16.0+
 
 ## 📄 License
 

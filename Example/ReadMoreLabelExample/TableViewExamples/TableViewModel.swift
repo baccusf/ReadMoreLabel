@@ -437,6 +437,7 @@ extension TableViewModel {
             }
         }
         
+        @MainActor
         func applyStyle(_ style: Style, to label: ReadMoreLabel, with data: TableViewModel.ReadMoreSampleData) {
             let readMoreTexts = getReadMoreTexts(for: data.language, style: style)
             

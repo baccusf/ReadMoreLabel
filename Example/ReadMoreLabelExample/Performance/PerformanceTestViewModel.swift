@@ -4,6 +4,7 @@ import UIKit
 // MARK: - Performance Test ViewModel
 
 /// MVVM ViewModel: Coordinates performance testing services and manages test data
+@MainActor
 final class PerformanceTestViewModel {
 
     // MARK: - Services (Dependency Injection)
@@ -35,11 +36,11 @@ final class PerformanceTestViewModel {
     // MARK: - Initialization
 
     init(
-        performanceMeasurement: PerformanceMeasurement = PerformanceMeasurement(),
+        performanceMeasurement: PerformanceMeasurement? = nil,
         memoryProfiler: MemoryProfiler = MemoryProfiler(),
         reporter: PerformanceReporter
     ) {
-        self.performanceMeasurement = performanceMeasurement
+        self.performanceMeasurement = performanceMeasurement ?? PerformanceMeasurement()
         self.memoryProfiler = memoryProfiler
         self.reporter = reporter
     }

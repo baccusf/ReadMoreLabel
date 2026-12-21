@@ -1,6 +1,6 @@
 # ReadMoreLabel
 
-[![Swift](https://img.shields.io/badge/Swift-5.0+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
 [![iOS](https://img.shields.io/badge/iOS-16.0+-blue.svg)](https://developer.apple.com/ios/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Claude](https://img.shields.io/badge/Built_with-Claude-purple.svg)](https://claude.ai)
@@ -10,15 +10,17 @@
 
 [한국어](README-ko.md) | [English](README.md) | **日本語**
 
-## 🆕 v0.2.0 新機能
+## 🆕 v0.3.0 新機能
 
-### バグ修正
-- **newLine位置でのellipsis問題を修正**: `.newLine`位置を使用する際に省略記号（ellipsis）が表示されない問題を解決
-- **テキスト切り取りの改善**: 改行前に省略記号を正しく表示するように切り取りアルゴリズムを改善
+### 新機能
+- **SwiftUIネイティブサポート（`ReadMoreText`）**: TextKit 2コアエンジンを共有するSwiftUI専用コンポーネントを追加（`.end`インライン / `.newLine`ネイティブボタン対応）
+- **折りたたみ機能（`readLessText`）**: UIKit `ReadMoreLabel`とSwiftUI `ReadMoreText`の両方でオプションの折りたたみに対応
+- **アクセシビリティ & Dynamic Type**: VoiceOver `accessibilityActivate`・カスタムアクションおよびシステム文字サイズ変更への自動対応
 
-### 改善点
-- **より良いコード構成**: 保守性向上のための内部構造のリファクタリング
-- **カスタマイズの強化**: `.end`と`.newLine`の両方の位置で`ellipsisText`の完全なカスタマイズをサポート
+### バグ修正・パフォーマンス最適化
+- **安定性の向上**: 空文字/`nil`クラッシュ修正、レイアウト前の`setExpanded(true)`保持、改行（`\n`）マルチラインオフセット修正、絵文字境界保護、`NSAttributedString`部分スタイル保持
+- **パフォーマンス最適化**: `TextTruncationEngine`コア分離、キャッシュ導入、レイアウト更新のバッチ処理、CoreTextによるsuffix幅計測、SwiftUI CJK改行精度補正
+- **Swift 6.0対応**: `Package.swift`を`swift-tools-version: 6.0`（Swift 6 language mode）にアップグレードし、24件のユニットテストを拡充
 
 ## 🎬 デモ
 
@@ -44,9 +46,11 @@
 - **滑らかなアニメーション**: 内蔵の展開/折りたたみアニメーションとデリゲートコールバック
 - **カスタマイズ可能な外観**: 「続きを読む」テキストに対するNSAttributedStringスタイリングをサポート
 - **柔軟な設定**: `numberOfLines = 0`で「続きを読む」機能の無効化が可能
+- **SwiftUIネイティブサポート（`ReadMoreText`）**: TextKit 2コアエンジンを共有するSwiftUIコンポーネントを提供
+- **折りたたみ機能（`readLessText`）**: 展開後に再度折りたためるオプションテキストをサポート
+- **アクセシビリティ & Dynamic Type**: VoiceOverアクションおよびDynamic Type自動更新に対応
 - **UILabel互換性**: 最小限のコード変更で既存のUILabelを置き換え可能
-- **Interface Builderサポート**: IBDesignableとIBInspectableプロパティをサポート
-- **安全なAPI設計**: 継承されたUILabelプロパティの直接変更を防止
+- **Interface Builderサポート**: `@IBDesignable`をサポート
 
 ## 🚀 インストール
 
@@ -54,14 +58,14 @@
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.2.1")
+    .package(url: "https://github.com/baccusf/ReadMoreLabel.git", from: "0.3.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'ReadMoreLabel', '~> 0.2.1'
+pod 'ReadMoreLabel', '~> 0.3.0'
 ```
 
 ### 手動インストール
@@ -353,27 +357,15 @@ extension ViewController: ReadMoreLabelDelegate {
 ## 🛠 要件
 
 - iOS 16.0+
-- Swift 5.0+
+- Swift 6.0+
 - Xcode 16.0+
 
 ## 💡 Swift バージョン互換性
 
-ReadMoreLabelはSwift 5.0+で開発されています。Swiftバージョン互換性に関する注意事項：
+ReadMoreLabelは**Swift 6.0（`swift-tools-version: 6.0`、Swift 6 language mode）**に準拠してStrict Concurrencyチェックを通過しています。
 
-### 上位互換性（Forward Compatibility）
-- **Swift 5.0で開発されたライブラリは上位バージョン（6.0、7.0など）でも正常動作**します
-- ユーザーがSwift 6.2を使用していてもSwift 5.0ライブラリを問題なく使用可能
-- Swiftは上位互換性を保証するよう設計されています
-
-### ABI安定性（ABI Stability）
-- **Swift 5.1からABIが安定化**され、異なるSwiftバージョンでコンパイルされたバイナリが互換
-- ランタイム互換性を保証
-- App Store配布時も問題なし
-
-### 推奨事項
-- ライブラリ最小要件バージョン：**Swift 5.0**
-- ユーザーはSwift 5.0以上のどのバージョンでも使用可能
-- 最新機能が必要な場合のみ上位バージョンを要求
+- **Swift 5.x / 6.x アプリ互換**: Xcode 16+環境のSwift 5およびSwift 6アプリの両方で問題なく利用できます。
+- **最小デプロイターゲット**: iOS 16.0+（TextKit 2、SwiftUI `onGeometryChange`対応）
 
 ## 📄 ライセンス
 

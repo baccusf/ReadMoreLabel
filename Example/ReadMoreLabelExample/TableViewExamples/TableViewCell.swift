@@ -11,8 +11,8 @@ import UIKit
 @available(iOS 16.0, *)
 class TableViewCell: UITableViewCell {
     // MARK: - Properties
-    
-    weak var delegate: ReadMoreLabelDelegate?
+
+    private static let styleProvider = TableViewModel.StyleProvider()
 
     private let readMoreLabel: ReadMoreLabel = {
         let label = ReadMoreLabel()
@@ -35,6 +35,7 @@ class TableViewCell: UITableViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        readMoreLabel.prepareForReuse()
     }
 
     private func setupUI() {
@@ -74,8 +75,7 @@ class TableViewCell: UITableViewCell {
             readMoreLabel.semanticContentAttribute = .unspecified
         }
 
-        let styleProvider = TableViewModel.StyleProvider()
-        styleProvider.applyStyle(sampleData.style, to: readMoreLabel, with: sampleData)
+        Self.styleProvider.applyStyle(sampleData.style, to: readMoreLabel, with: sampleData)
         readMoreLabel.setExpanded(isExpanded)
     }
 

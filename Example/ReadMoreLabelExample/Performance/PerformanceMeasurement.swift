@@ -5,6 +5,7 @@ import ReadMoreLabel
 // MARK: - Performance Measurement Service
 
 /// Single Responsibility: Performance measurement and benchmarking
+@MainActor
 final class PerformanceMeasurement {
 
     // MARK: - Types

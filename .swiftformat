@@ -1,7 +1,7 @@
 # SwiftFormat configuration for ReadMoreLabel project
 
 # Swift version
---swiftversion 5.9
+--swiftversion 6.0
 
 # Basic formatting
 --indent 4

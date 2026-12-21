@@ -5,6 +5,7 @@ import UIKit
 
 /// MVVM ViewModel for main screen
 /// Single Responsibility: Main screen business logic and navigation coordination
+@MainActor
 final class MainViewModel {
 
     // MARK: - Types
@@ -16,6 +17,7 @@ final class MainViewModel {
     }
 
     enum ExampleType {
+        case swiftUI
         case tableView
         case animation
         case performance
@@ -28,6 +30,11 @@ final class MainViewModel {
     // MARK: - Public Properties
 
     let examples: [ExampleItem] = [
+        ExampleItem(
+            title: "✨ SwiftUI Examples",
+            subtitle: "Native ReadMoreText with inline, newLine, RTL, and Read Less",
+            type: .swiftUI
+        ),
         ExampleItem(
             title: "📋 Table View Examples",
             subtitle: "Multiple styles with different languages and positions",
@@ -67,6 +74,9 @@ final class MainViewModel {
         let selectedExample = examples[index]
 
         switch selectedExample.type {
+        case .swiftUI:
+            navigationService.navigateToSwiftUIExamples()
+
         case .tableView:
             navigationService.navigateToTableViewExamples()
 
