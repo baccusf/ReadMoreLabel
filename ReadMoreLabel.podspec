@@ -1,20 +1,18 @@
 Pod::Spec.new do |spec|
   spec.name         = "ReadMoreLabel"
   spec.version      = "0.2.1"
-  spec.summary      = "An expandable UILabel with read more functionality using TextKit"
+  spec.summary      = "An expandable UILabel and SwiftUI ReadMoreText with read more/less functionality using TextKit 2"
   spec.description  = <<-DESC
-    ReadMoreLabel is a custom UILabel subclass that provides expandable text functionality.
-    When text exceeds the specified number of lines, it shows a customizable "read more" link
-    that users can tap to expand and view the full content. Perfect for UITableViewCells and
-    other space-constrained layouts.
-    
+    ReadMoreLabel provides both a UIKit UILabel subclass (ReadMoreLabel) and a native SwiftUI view (ReadMoreText)
+    that share a TextKit 2 truncation engine for expandable/collapsible text.
+
     Features:
-    - Customizable "read more" text with NSAttributedString support
-    - Delegate pattern for state change notifications  
-    - Programmatic expand/collapse control
-    - Automatic layout invalidation and animation support
-    - TextKit-based precise text measurement and truncation
-    - Interface Builder support with @IBDesignable and @IBInspectable
+    - UIKit ReadMoreLabel and SwiftUI ReadMoreText sharing a TextKit 2 core engine
+    - Customizable "read more", optional "read less", and ellipsis text with attributed styling
+    - Inline (.end) and new-line (.newLine) action placement
+    - Full RTL / BiDi, composed emoji, VoiceOver, and Dynamic Type support
+    - Built-in truncation caching and coalesced layout updates for smooth list scrolling
+    - Interface Builder support with @IBDesignable
     DESC
 
   spec.homepage     = "https://github.com/baccusf/ReadMoreLabel"
@@ -27,7 +25,7 @@ Pod::Spec.new do |spec|
   spec.source       = { :git => "https://github.com/baccusf/ReadMoreLabel.git", :tag => "#{spec.version}" }
   spec.source_files = "Sources/ReadMoreLabel/**/*.{swift}"
 
-  spec.framework    = "UIKit"
+  spec.frameworks   = "UIKit", "SwiftUI"
   spec.requires_arc = true
-  spec.swift_version = "5.9"
+  spec.swift_versions = ["5.9", "6.0"]
 end

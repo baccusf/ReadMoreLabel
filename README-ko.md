@@ -1,6 +1,6 @@
 # ReadMoreLabel
 
-[![Swift](https://img.shields.io/badge/Swift-5.0+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
 [![iOS](https://img.shields.io/badge/iOS-16.0+-blue.svg)](https://developer.apple.com/ios/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Claude](https://img.shields.io/badge/Built_with-Claude-purple.svg)](https://claude.ai)
@@ -44,9 +44,11 @@
 - **부드러운 애니메이션**: 내장된 확장/축소 애니메이션과 델리게이트 콜백
 - **커스터마이징 가능한 외관**: "더보기" 텍스트에 NSAttributedString 스타일링 지원
 - **유연한 설정**: `numberOfLines = 0`으로 "더보기" 기능 비활성화 가능
+- **SwiftUI 네이티브 지원 (`ReadMoreText`)**: UIKit과 동일한 TextKit 2 코어 엔진을 공유하는 SwiftUI 네이티브 컴포넌트 제공
+- **접기 기능 (`readLessText`)**: 확장 후 다시 접을 수 있는 선택적 "접기" 텍스트 지원
+- **접근성 & Dynamic Type**: VoiceOver `accessibilityActivate` / 커스텀 액션 및 시스템 글자 크기 변경 자동 대응
 - **UILabel 호환성**: 최소한의 코드 변경으로 기존 UILabel 대체 가능
-- **Interface Builder 지원**: IBDesignable과 IBInspectable 프로퍼티 지원
-- **안전한 API 설계**: 상속받은 UILabel 프로퍼티의 직접 수정 방지
+- **Interface Builder 지원**: `@IBDesignable` 지원
 
 ## 🚀 설치
 
@@ -147,6 +149,34 @@ if readMoreLabel.isExpandable {
 }
 ```
 
+### SwiftUI 사용법 (`ReadMoreText`)
+
+```swift
+import ReadMoreLabel
+import SwiftUI
+
+struct ContentView: View {
+    @State private var isExpanded = false
+
+    var body: some View {
+        // 1. 내부 상태 자동 관리
+        ReadMoreText("여기에 긴 텍스트 내용을 입력하세요...")
+            .collapsedLineLimit(3)
+            .readMoreText("더보기..", color: .blue)
+            .readLessText("접기", color: .blue)
+
+        // 2. 외부 바인딩 연동 (List, 전체 펼치기 등)
+        ReadMoreText("여기에 긴 텍스트 내용을 입력하세요...", isExpanded: $isExpanded)
+            .collapsedLineLimit(3)
+            .readMoreText("더보기..", color: .blue)
+            .readLessText("접기", color: .blue)
+            .ellipsisText("..")
+            .readMorePosition(.end) // .end 또는 .newLine
+            .expandAnimation(.easeInOut(duration: 0.25))
+    }
+}
+```
+
 ### "더보기" 기능 비활성화
 
 ```swift
@@ -162,9 +192,11 @@ readMoreLabel.numberOfLines = 0
 |----------|------|------|--------|
 | `numberOfLines` | `Int` | 축소 시 표시할 줄 수 (0 = 무제한) | `3` |
 | `readMoreText` | `NSAttributedString` | 스타일링 가능한 "더보기" 텍스트 | `"Read More.."` |
+| `readLessText` | `NSAttributedString?` | 확장 시 표시할 선택적 "접기" 텍스트 | `nil` |
 | `ellipsisText` | `NSAttributedString` | "더보기" 앞의 커스터마이징 가능한 ellipsis 텍스트 | `".."` |
 | `readMorePosition` | `ReadMoreLabel.Position` | "더보기" 텍스트 위치 (`.end`, `.newLine`) | `.end` |
-| `isExpanded` | `Bool` | 현재 확장 상태 (읽기 전용) | `false` |
+| `hitSlop` | `CGFloat` | "더보기"/"접기" 터치 영역 여유 패딩 (pt) | `8` |
+| `isExpanded` | `Bool` | 현재 확장 상태 (읽기/쓰기) | `false` |
 | `isExpandable` | `Bool` | 텍스트 확장 가능 여부 (읽기 전용) | `계산됨` |
 | `delegate` | `ReadMoreLabelDelegate?` | 확장 이벤트 델리게이트 | `nil` |
 
@@ -332,27 +364,15 @@ extension ViewController: ReadMoreLabelDelegate {
 ## 🛠 요구사항
 
 - iOS 16.0+
-- Swift 5.0+
+- Swift 6.0+
 - Xcode 16.0+
 
 ## 💡 Swift 버전 호환성
 
-ReadMoreLabel은 Swift 5.0+로 개발되었습니다. Swift 버전 호환성에 대한 참고사항:
+ReadMoreLabel은 **Swift 6.0 (`swift-tools-version: 6.0`, Swift 6 language mode)** 을 기준으로 엄격한 동시성(Strict Concurrency) 검사를 통과하도록 작성되었습니다.
 
-### 상위 호환성 (Forward Compatibility)
-- **Swift 5.0으로 개발된 라이브러리는 상위 버전(6.0, 7.0 등)에서도 정상 작동**합니다
-- 사용자가 Swift 6.2를 사용하더라도 Swift 5.0 라이브러리를 문제없이 사용 가능
-- Swift는 상위 호환성을 보장하도록 설계됨
-
-### ABI 안정성 (ABI Stability)
-- **Swift 5.1부터 ABI가 안정화**되어 서로 다른 Swift 버전으로 컴파일된 바이너리가 호환
-- 런타임 호환성 보장
-- 앱 스토어 배포 시에도 문제 없음
-
-### 권장 사항
-- 라이브러리 최소 요구 버전: **Swift 5.0**
-- 사용자는 Swift 5.0 이상 어떤 버전이든 사용 가능
-- 최신 기능이 필요한 경우에만 상위 버전 요구
+- **Swift 5.x / 6.x 앱 호환**: Swift 6 패키지는 Xcode 16+ 환경의 Swift 5 및 Swift 6 앱 모두에서 문제없이 임포트하여 사용할 수 있습니다.
+- **최소 배포 타겟**: iOS 16.0+ (TextKit 2, SwiftUI `onGeometryChange` 지원)
 
 ## 📄 라이센스
 

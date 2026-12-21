@@ -1,6 +1,6 @@
 # ReadMoreLabel
 
-[![Swift](https://img.shields.io/badge/Swift-5.0+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
 [![iOS](https://img.shields.io/badge/iOS-16.0+-blue.svg)](https://developer.apple.com/ios/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Claude](https://img.shields.io/badge/Built_with-Claude-purple.svg)](https://claude.ai)
@@ -353,27 +353,15 @@ extension ViewController: ReadMoreLabelDelegate {
 ## 🛠 要件
 
 - iOS 16.0+
-- Swift 5.0+
+- Swift 6.0+
 - Xcode 16.0+
 
 ## 💡 Swift バージョン互換性
 
-ReadMoreLabelはSwift 5.0+で開発されています。Swiftバージョン互換性に関する注意事項：
+ReadMoreLabelは**Swift 6.0（`swift-tools-version: 6.0`、Swift 6 language mode）**に準拠してStrict Concurrencyチェックを通過しています。
 
-### 上位互換性（Forward Compatibility）
-- **Swift 5.0で開発されたライブラリは上位バージョン（6.0、7.0など）でも正常動作**します
-- ユーザーがSwift 6.2を使用していてもSwift 5.0ライブラリを問題なく使用可能
-- Swiftは上位互換性を保証するよう設計されています
-
-### ABI安定性（ABI Stability）
-- **Swift 5.1からABIが安定化**され、異なるSwiftバージョンでコンパイルされたバイナリが互換
-- ランタイム互換性を保証
-- App Store配布時も問題なし
-
-### 推奨事項
-- ライブラリ最小要件バージョン：**Swift 5.0**
-- ユーザーはSwift 5.0以上のどのバージョンでも使用可能
-- 最新機能が必要な場合のみ上位バージョンを要求
+- **Swift 5.x / 6.x アプリ互換**: Xcode 16+環境のSwift 5およびSwift 6アプリの両方で問題なく利用できます。
+- **最小デプロイターゲット**: iOS 16.0+（TextKit 2、SwiftUI `onGeometryChange`対応）
 
 ## 📄 ライセンス
 
