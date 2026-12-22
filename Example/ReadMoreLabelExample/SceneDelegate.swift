@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -17,6 +18,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Set main ViewController as root with navigation controller
         let mainViewController = ViewController()
         let navigationController = UINavigationController(rootViewController: mainViewController)
+
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--swiftui-example") {
+            let hostingController = UIHostingController(rootView: SwiftUIExampleView())
+            navigationController.pushViewController(hostingController, animated: false)
+        } else if args.contains("--table-example") {
+            navigationController.pushViewController(TableViewController(), animated: false)
+        }
 
         window?.rootViewController = navigationController
         window?.makeKeyAndVisible()

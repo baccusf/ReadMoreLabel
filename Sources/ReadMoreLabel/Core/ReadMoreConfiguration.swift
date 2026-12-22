@@ -9,11 +9,20 @@ public enum ReadMorePosition: Int, Sendable, Hashable, CaseIterable {
     case newLine = 1
 }
 
-/// Interactive action hit-test result for `ReadMoreLabel`.
+/// Controls which regions of a `ReadMoreLabel` or `ReadMoreText` trigger expand/collapse on tap.
+public enum ReadMoreTapBehavior: Int, Sendable, Hashable, CaseIterable {
+    /// Only tapping the "Read More" or "Read Less" action toggles expansion (default).
+    case actionOnly = 0
+    /// Tapping anywhere on the text view toggles expansion (regular `.link` URLs still take priority).
+    case entireView = 1
+}
+
+/// Interactive hit-test target resolved by `TextTruncationEngine`.
 enum ReadMoreHitTarget: Equatable, Sendable {
     case none
     case readMore
     case readLess
+    case link(URL)
 }
 
 /// Result produced by `TextTruncationEngine`.
@@ -70,6 +79,7 @@ struct TextTruncationRequest {
     let textAlignment: NSTextAlignment
     let lineBreakMode: NSLineBreakMode
     let lineFragmentPadding: CGFloat
+    let lineSpacing: CGFloat
     let isRTL: Bool
     /// When `true` and `position == .newLine`, the engine omits appending `\n + readMoreText`
     /// so SwiftUI can render a native `Button` on the next line while still returning the truncated body + ellipsis.
@@ -91,6 +101,7 @@ struct TextTruncationRequest {
         textAlignment: NSTextAlignment,
         lineBreakMode: NSLineBreakMode = .byWordWrapping,
         lineFragmentPadding: CGFloat = 0,
+        lineSpacing: CGFloat = 0,
         isRTL: Bool = false,
         omitNewLineReadMoreInText: Bool = false
     ) {
@@ -109,6 +120,7 @@ struct TextTruncationRequest {
         self.textAlignment = textAlignment
         self.lineBreakMode = lineBreakMode
         self.lineFragmentPadding = lineFragmentPadding
+        self.lineSpacing = max(0, lineSpacing)
         self.isRTL = isRTL
         self.omitNewLineReadMoreInText = omitNewLineReadMoreInText
     }

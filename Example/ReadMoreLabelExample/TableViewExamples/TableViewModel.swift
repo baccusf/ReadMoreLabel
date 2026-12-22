@@ -46,7 +46,38 @@ class TableViewModel: ObservableObject {
     // MARK: - Private Methods
     
     private func loadSampleData() {
+        let linkedSampleText = NSMutableAttributedString(
+            string: "🔗 UIKit Embedded Link + Read Less Demo: Tap GitHub Repository to trigger didTapLink without expanding, or tap anywhere else on this cell (.entireView) to expand and collapse with readLessText. Long body content continues here so that the label cleanly truncates at three lines and demonstrates full coexistence between regular URL links and Read More/Read Less actions."
+        )
+        let repoRange = (linkedSampleText.string as NSString).range(of: "GitHub Repository")
+        linkedSampleText.addAttributes(
+            [
+                .link: URL(string: "https://github.com/baccusf/ReadMoreLabel")!,
+                .foregroundColor: UIColor.systemBlue,
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+            ],
+            range: repoRange
+        )
+
         sampleData = [
+            // Featured UIKit demo #1: Embedded URL Link + Read Less + Tap Anywhere
+            ReadMoreSampleData(
+                text: linkedSampleText.string,
+                attributedText: linkedSampleText,
+                style: .basic,
+                position: .end,
+                language: "en",
+                tapBehavior: .entireView,
+                supportsReadLess: true
+            ),
+            // Featured UIKit demo #2: SF Symbols Icon via NSTextAttachment (Read More / Read Less)
+            ReadMoreSampleData(
+                text: "UIKit ReadMoreLabel에서도 NSTextAttachment를 활용해 SF Symbols 아이콘(chevron.down / chevron.up)이 포함된 더보기·접기 버튼을 바로 구성할 수 있습니다. TextKit 2가 첨부 이미지의 폭까지 정확히 계산하므로 마지막 줄에서 자연스럽게 잘리고, 탭하면 부드럽게 펼쳐지고 다시 접힙니다.",
+                style: .iconAttachment,
+                position: .end,
+                language: "ko",
+                supportsReadLess: true
+            ),
             // English Examples (9 items) - Extended to 7-8 lines length, balanced position distribution
             ReadMoreSampleData(
                 text: "This is a comprehensive English text that demonstrates the basic ReadMoreLabel functionality in detail. The library provides an intuitive and powerful way to handle text truncation in modern iOS applications with advanced features. Users can easily tap the button to reveal the complete content with smooth animations, excellent readability, and seamless user experience. The basic style maintains clean typography while ensuring optimal performance across all device sizes and orientations.",
@@ -314,15 +345,29 @@ extension TableViewModel {
     struct ReadMoreSampleData: Identifiable {
         let id = UUID()
         let text: String
+        let attributedText: NSAttributedString?
         let style: Style
         let position: ReadMoreLabel.Position
         let language: String
-        
-        init(text: String, style: Style, position: ReadMoreLabel.Position, language: String) {
+        let tapBehavior: ReadMoreTapBehavior
+        let supportsReadLess: Bool
+
+        init(
+            text: String,
+            attributedText: NSAttributedString? = nil,
+            style: Style,
+            position: ReadMoreLabel.Position,
+            language: String,
+            tapBehavior: ReadMoreTapBehavior = .actionOnly,
+            supportsReadLess: Bool = false
+        ) {
             self.text = text
+            self.attributedText = attributedText
             self.style = style
             self.position = position
             self.language = language
+            self.tapBehavior = tapBehavior
+            self.supportsReadLess = supportsReadLess
         }
     }
 
@@ -330,6 +375,7 @@ extension TableViewModel {
 
     enum Style {
         case basic          // 16pt font - Basic style
+        case iconAttachment // 16pt font - SF Symbols NSTextAttachment icon style
         case colorful       // 16pt font - Colorful style
         case emoji          // 15pt font - Emoji style
         case gradient       // 16pt font - Gradient style
@@ -428,12 +474,14 @@ extension TableViewModel {
                 return ("📖 اقرأ المزيد (25pt)", "...")
             case ("ar", .fontSizeXLarge):
                 return ("🎯 اقرأ المزيد (32pt)", "....")
+            case (_, .iconAttachment):
+                return ("자세히 보기", "...")
                 // Font size styles fallback to English for other languages
             case (_, .fontSizeMedium), (_, .fontSizeLarge), (_, .fontSizeXLarge):
                 return getReadMoreTexts(for: "en", style: style)
-                // Default fallback to English
+                // Default fallback to English (guarded against recursion)
             default:
-                return getReadMoreTexts(for: "en", style: style)
+                return language == "en" ? ("More..", "..") : getReadMoreTexts(for: "en", style: style)
             }
         }
         
@@ -443,6 +491,25 @@ extension TableViewModel {
             
             // Apply ellipsis
             label.ellipsisText = NSAttributedString(string: readMoreTexts.ellipsis)
+
+            // Apply optional Read Less for collapsible rows
+            if data.supportsReadLess || style == .basic {
+                let lessTitle: String = switch data.language {
+                case "ko": "접기"
+                case "ja": "閉じる"
+                case "ar": "عرض أقل"
+                default: "Read Less"
+                }
+                label.readLessText = NSAttributedString(
+                    string: lessTitle,
+                    attributes: [
+                        .foregroundColor: UIColor.systemBlue,
+                        .font: UIFont.systemFont(ofSize: 16, weight: .medium),
+                    ]
+                )
+            } else {
+                label.readLessText = nil
+            }
             
             // Apply style-specific attributes
             switch style {
@@ -454,6 +521,24 @@ extension TableViewModel {
                         .foregroundColor: UIColor.systemBlue,
                         .font: UIFont.systemFont(ofSize: 16, weight: .medium),
                     ]
+                )
+
+            case .iconAttachment:
+                let bodyFont = UIFont.systemFont(ofSize: 16)
+                let actionFont = UIFont.systemFont(ofSize: 15, weight: .semibold)
+                label.font = bodyFont
+                label.ellipsisText = NSAttributedString(string: "...")
+                label.readMoreText = makeIconAttributedAction(
+                    title: "자세히 보기",
+                    symbolName: "chevron.down",
+                    font: actionFont,
+                    color: .systemBlue
+                )
+                label.readLessText = makeIconAttributedAction(
+                    title: "접기",
+                    symbolName: "chevron.up",
+                    font: actionFont,
+                    color: .systemBlue
                 )
                 
             case .colorful:
@@ -541,6 +626,32 @@ extension TableViewModel {
                     ]
                 )
             }
+        }
+
+        private func makeIconAttributedAction(
+            title: String,
+            symbolName: String,
+            font: UIFont,
+            color: UIColor
+        ) -> NSAttributedString {
+            let result = NSMutableAttributedString(
+                string: "\(title) ",
+                attributes: [
+                    .foregroundColor: color,
+                    .font: font,
+                ]
+            )
+            let symbolConfig = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)
+            if let image = UIImage(systemName: symbolName, withConfiguration: symbolConfig)?
+                .withTintColor(color, renderingMode: .alwaysOriginal)
+            {
+                let attachment = NSTextAttachment()
+                attachment.image = image
+                let yOffset = (font.capHeight - image.size.height) / 2
+                attachment.bounds = CGRect(x: 0, y: yOffset, width: image.size.width, height: image.size.height)
+                result.append(NSAttributedString(attachment: attachment))
+            }
+            return result
         }
     }
 }

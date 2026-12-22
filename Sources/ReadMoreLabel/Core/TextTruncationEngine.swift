@@ -26,7 +26,8 @@ final class TextTruncationEngine {
             font: request.defaultFont,
             textColor: request.defaultTextColor,
             textAlignment: request.textAlignment,
-            lineBreakMode: request.lineBreakMode
+            lineBreakMode: request.lineBreakMode,
+            lineSpacing: request.lineSpacing
         )
 
         guard request.containerWidth > 0, request.numberOfLines > 0 else {
@@ -62,6 +63,7 @@ final class TextTruncationEngine {
         defaultTextColor: UIColor?,
         textAlignment: NSTextAlignment,
         lineBreakMode: NSLineBreakMode = .byWordWrapping,
+        lineSpacing: CGFloat = 0,
         isRTL: Bool = false
     ) -> (attributedText: NSAttributedString, readLessRange: NSRange?) {
         guard originalText.length > 0 else {
@@ -73,7 +75,8 @@ final class TextTruncationEngine {
             font: defaultFont,
             textColor: defaultTextColor,
             textAlignment: textAlignment,
-            lineBreakMode: lineBreakMode
+            lineBreakMode: lineBreakMode,
+            lineSpacing: lineSpacing
         )
 
         guard let readLessText, readLessText.length > 0 else {
@@ -84,7 +87,8 @@ final class TextTruncationEngine {
             font: defaultFont,
             textColor: defaultTextColor,
             textAlignment: textAlignment,
-            lineBreakMode: lineBreakMode
+            lineBreakMode: lineBreakMode,
+            lineSpacing: lineSpacing
         )
         let lastAttributes = lastTextAttributes(in: styledText, fallback: defaultAttributes)
         let result = NSMutableAttributedString(attributedString: styledText)
@@ -158,109 +162,16 @@ final class TextTruncationEngine {
         return CGSize(width: ceil(min(maxFragmentWidth, maxWidth)), height: ceil(totalHeight))
     }
 
-    /// Performs vertical-alignment-aware hit testing against interactive ReadMore / ReadLess ranges with optional hit slop.
-    func hitTest(
-        at location: CGPoint,
-        in attributedText: NSAttributedString,
-        containerSize: CGSize,
-        readMoreRange: NSRange?,
-        readLessRange: NSRange?,
-        readMoreAttributeKey: NSAttributedString.Key = ReadMoreLabel.AttributeKey.isReadMore,
-        readLessAttributeKey: NSAttributedString.Key = ReadMoreLabel.AttributeKey.isReadLess,
-        lineFragmentPadding: CGFloat = 0,
-        lineBreakMode: NSLineBreakMode = .byWordWrapping,
-        hitSlop: CGFloat = 8
-    ) -> ReadMoreHitTarget {
-        guard attributedText.length > 0, containerSize.width > 0 else {
-            return .none
-        }
-        guard (readMoreRange?.length ?? 0) > 0 || (readLessRange?.length ?? 0) > 0 else {
-            return .none
-        }
-
-        let (textContentStorage, textLayoutManager, _) = createTextKit2Stack(
-            for: attributedText,
-            containerWidth: containerSize.width,
-            lineFragmentPadding: lineFragmentPadding,
-            lineBreakMode: lineBreakMode
-        )
-        _ = textContentStorage
-
-        let documentStart = textLayoutManager.documentRange.location
-        var totalTextHeight: CGFloat = 0
-        var fragments: [(fragment: NSTextLayoutFragment, lineFragment: NSTextLineFragment)] = []
-
-        textLayoutManager.enumerateTextLayoutFragments(from: documentStart, options: []) { fragment in
-            totalTextHeight = max(totalTextHeight, fragment.layoutFragmentFrame.maxY)
-            for lineFragment in fragment.textLineFragments {
-                fragments.append((fragment, lineFragment))
-            }
-            return true
-        }
-
-        // UILabel vertically centers text when bounds.height exceeds text height.
-        let verticalOffset = max(0, (containerSize.height - totalTextHeight) * 0.5)
-        let adjustedLocation = CGPoint(x: location.x, y: location.y - verticalOffset)
-
-        // 1. Exact character-level hit test first.
-        for (fragment, lineFragment) in fragments {
-            let lineOrigin = CGPoint(
-                x: fragment.layoutFragmentFrame.origin.x + lineFragment.typographicBounds.origin.x,
-                y: fragment.layoutFragmentFrame.origin.y + lineFragment.typographicBounds.origin.y
-            )
-            let lineRect = CGRect(origin: lineOrigin, size: lineFragment.typographicBounds.size)
-
-            guard lineRect.contains(adjustedLocation) else { continue }
-
-            let relativePoint = CGPoint(
-                x: adjustedLocation.x - lineOrigin.x,
-                y: adjustedLocation.y - lineOrigin.y
-            )
-            let indexInFragment = lineFragment.characterIndex(for: relativePoint)
-            guard indexInFragment != NSNotFound else { continue }
-
-            let fragmentStart = textLayoutManager.offset(from: documentStart, to: fragment.rangeInElement.location)
-            let globalIndex = fragmentStart + indexInFragment
-
-            if let target = matchTarget(
-                at: globalIndex,
-                in: attributedText,
-                readMoreRange: readMoreRange,
-                readLessRange: readLessRange,
-                readMoreAttributeKey: readMoreAttributeKey,
-                readLessAttributeKey: readLessAttributeKey
-            ) {
-                return target
-            }
-        }
-
-        // 2. Hit-slop fallback for comfortable touch targets around small interactive links.
-        guard hitSlop > 0 else { return .none }
-
-        if let readMoreRange, readMoreRange.length > 0,
-           isPoint(adjustedLocation, nearRange: readMoreRange, in: fragments, layoutManager: textLayoutManager, documentStart: documentStart, hitSlop: hitSlop)
-        {
-            return .readMore
-        }
-
-        if let readLessRange, readLessRange.length > 0,
-           isPoint(adjustedLocation, nearRange: readLessRange, in: fragments, layoutManager: textLayoutManager, documentStart: documentStart, hitSlop: hitSlop)
-        {
-            return .readLess
-        }
-
-        return .none
-    }
-
     // MARK: - Default Attribute Styling (Preserving Existing Per-Range Attributes)
 
-    /// Applies default font, text color, and paragraph alignment only where missing so existing `NSAttributedString` styling is preserved.
+    /// Applies default font, text color, and paragraph styling only where missing so existing `NSAttributedString` styling is preserved.
     func applyingDefaultAttributes(
         to attributedText: NSAttributedString,
         font: UIFont,
         textColor: UIColor?,
         textAlignment: NSTextAlignment,
-        lineBreakMode: NSLineBreakMode
+        lineBreakMode: NSLineBreakMode,
+        lineSpacing: CGFloat = 0
     ) -> NSAttributedString {
         guard attributedText.length > 0 else {
             return NSAttributedString()
@@ -281,16 +192,19 @@ final class TextTruncationEngine {
                 paragraphStyle.alignment = textAlignment
                 paragraphStyle.lineBreakMode = lineBreakMode
                 paragraphStyle.lineBreakStrategy = [.pushOut, .hangulWordPriority]
+                paragraphStyle.lineSpacing = max(0, lineSpacing)
                 mutable.addAttribute(.paragraphStyle, value: paragraphStyle, range: range)
             }
         }
 
         return mutable
     }
+}
 
-    // MARK: - Private Truncation Logic
+// MARK: - Private Truncation & Layout Helpers
 
-    private struct LineFragmentInfo {
+private extension TextTruncationEngine {
+    struct LineFragmentInfo {
         let fragment: NSTextLayoutFragment
         let lineFragment: NSTextLineFragment
     }
@@ -354,7 +268,8 @@ final class TextTruncationEngine {
             font: request.defaultFont,
             textColor: request.defaultTextColor,
             textAlignment: request.textAlignment,
-            lineBreakMode: request.lineBreakMode
+            lineBreakMode: request.lineBreakMode,
+            lineSpacing: request.lineSpacing
         )
 
         let suffixInfo = makeReadMoreSuffix(
@@ -438,7 +353,8 @@ final class TextTruncationEngine {
             font: request.defaultFont,
             textColor: request.defaultTextColor,
             textAlignment: request.textAlignment,
-            lineBreakMode: request.lineBreakMode
+            lineBreakMode: request.lineBreakMode,
+            lineSpacing: request.lineSpacing
         )
         let lastAttributes = lastTextAttributes(in: styledText, fallback: defaultAttributes)
 
@@ -560,8 +476,10 @@ final class TextTruncationEngine {
     }
 
     // MARK: - TextKit 2 Helpers
+}
 
-    private func createTextKit2Stack(
+extension TextTruncationEngine {
+    func createTextKit2Stack(
         for attributedText: NSAttributedString,
         containerWidth: CGFloat,
         lineFragmentPadding: CGFloat = 0,
@@ -652,9 +570,45 @@ final class TextTruncationEngine {
         lineBreakMode: NSLineBreakMode
     ) -> CGFloat {
         guard attributedText.length > 0 else { return 0 }
+
+        // NSTextAttachment bounds are resolved by TextKit 2 rather than raw CoreText CTLine.
+        if containsAttachment(in: attributedText) {
+            let (storage, layoutManager, _) = createTextKit2Stack(
+                for: attributedText,
+                containerWidth: max(containerWidth, 10_000),
+                lineFragmentPadding: lineFragmentPadding,
+                lineBreakMode: lineBreakMode
+            )
+            _ = storage
+            var maxWidth: CGFloat = 0
+            layoutManager.enumerateTextLayoutFragments(
+                from: layoutManager.documentRange.location,
+                options: []
+            ) { fragment in
+                maxWidth = max(maxWidth, fragment.layoutFragmentFrame.width)
+                return true
+            }
+            return ceil(maxWidth)
+        }
+
         let line = CTLineCreateWithAttributedString(attributedText)
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
         return ceil(CGFloat(width) + lineFragmentPadding * 2)
+    }
+
+    private func containsAttachment(in attributedText: NSAttributedString) -> Bool {
+        var found = false
+        attributedText.enumerateAttribute(
+            .attachment,
+            in: NSRange(location: 0, length: attributedText.length),
+            options: []
+        ) { value, _, stop in
+            if value != nil {
+                found = true
+                stop.pointee = true
+            }
+        }
+        return found
     }
 
     private func makeLastLineContext(
@@ -729,7 +683,8 @@ final class TextTruncationEngine {
         font: UIFont,
         textColor: UIColor?,
         textAlignment: NSTextAlignment,
-        lineBreakMode: NSLineBreakMode
+        lineBreakMode: NSLineBreakMode,
+        lineSpacing: CGFloat = 0
     ) -> [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.font: font]
         if let textColor {
@@ -738,6 +693,7 @@ final class TextTruncationEngine {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineBreakMode = lineBreakMode
         paragraphStyle.lineBreakStrategy = [.pushOut, .hangulWordPriority]
+        paragraphStyle.lineSpacing = max(0, lineSpacing)
         paragraphStyle.alignment = textAlignment
         paragraphStyle.usesDefaultHyphenation = false
         attributes[.paragraphStyle] = paragraphStyle
@@ -794,75 +750,5 @@ final class TextTruncationEngine {
             return composedRange.location
         }
         return clamped
-    }
-
-    // MARK: - Hit Testing Helpers
-
-    private func matchTarget(
-        at index: Int,
-        in attributedText: NSAttributedString,
-        readMoreRange: NSRange?,
-        readLessRange: NSRange?,
-        readMoreAttributeKey: NSAttributedString.Key,
-        readLessAttributeKey: NSAttributedString.Key
-    ) -> ReadMoreHitTarget? {
-        guard index >= 0, index < attributedText.length else { return nil }
-
-        let attributes = attributedText.attributes(at: index, effectiveRange: nil)
-        if let readMoreRange,
-           NSLocationInRange(index, readMoreRange),
-           (attributes[readMoreAttributeKey] as? Bool) == true
-        {
-            return .readMore
-        }
-        if let readLessRange,
-           NSLocationInRange(index, readLessRange),
-           (attributes[readLessAttributeKey] as? Bool) == true
-        {
-            return .readLess
-        }
-        return nil
-    }
-
-    private func isPoint(
-        _ point: CGPoint,
-        nearRange targetRange: NSRange,
-        in fragments: [(fragment: NSTextLayoutFragment, lineFragment: NSTextLineFragment)],
-        layoutManager: NSTextLayoutManager,
-        documentStart: NSTextLocation,
-        hitSlop: CGFloat
-    ) -> Bool {
-        for (fragment, lineFragment) in fragments {
-            let fragmentStart = layoutManager.offset(from: documentStart, to: fragment.rangeInElement.location)
-            let lineRange = NSRange(
-                location: fragmentStart + lineFragment.characterRange.location,
-                length: lineFragment.characterRange.length
-            )
-            let intersection = NSIntersectionRange(lineRange, targetRange)
-            guard intersection.length > 0 else { continue }
-
-            let startInFragment = intersection.location - fragmentStart
-            let endInFragment = NSMaxRange(intersection) - fragmentStart
-
-            let startPoint = lineFragment.locationForCharacter(at: startInFragment)
-            let endPoint = lineFragment.locationForCharacter(at: endInFragment)
-
-            let minX = min(startPoint.x, endPoint.x)
-            let maxX = max(startPoint.x, endPoint.x)
-            let lineFrame = fragment.layoutFragmentFrame
-            let glyphBounds = lineFragment.typographicBounds
-
-            let targetRect = CGRect(
-                x: lineFrame.origin.x + glyphBounds.origin.x + minX,
-                y: lineFrame.origin.y + glyphBounds.origin.y,
-                width: max(maxX - minX, 1),
-                height: glyphBounds.height
-            ).insetBy(dx: -hitSlop, dy: -hitSlop)
-
-            if targetRect.contains(point) {
-                return true
-            }
-        }
-        return false
     }
 }

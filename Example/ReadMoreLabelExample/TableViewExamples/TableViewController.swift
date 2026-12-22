@@ -157,6 +157,16 @@ extension TableViewController: ReadMoreLabelDelegate {
         // 테이블 뷰 업데이트 (높이 변경 반영)
         performTableLayoutUpdate()
     }
+
+    func readMoreLabel(_ label: ReadMoreLabel, didTapLink url: URL) {
+        let alert = UIAlertController(
+            title: "Embedded Link Tapped",
+            message: url.absoluteString,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
     
     // MARK: - Private Helpers
     

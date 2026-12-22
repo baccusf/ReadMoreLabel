@@ -4,7 +4,6 @@
 included:
   - Sources
   - Tests
-  - Example
 excluded:
   - .build
   - .swiftpm

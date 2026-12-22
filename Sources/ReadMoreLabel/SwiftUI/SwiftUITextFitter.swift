@@ -13,11 +13,13 @@ final class SwiftUITextFitter {
     struct FitResult {
         let needsTruncation: Bool
         let attributedText: AttributedString
+        let collapsedHeight: CGFloat
     }
 
     private struct MeasurementView: View {
         let attributedText: AttributedString
         let lineLimit: Int?
+        let lineSpacing: CGFloat
         let alignment: TextAlignment
         let layoutDirection: LayoutDirection
         let width: CGFloat
@@ -36,6 +38,7 @@ final class SwiftUITextFitter {
         var body: some View {
             Text(attributedText)
                 .lineLimit(lineLimit)
+                .lineSpacing(lineSpacing)
                 .multilineTextAlignment(alignment)
                 .environment(\.layoutDirection, layoutDirection)
                 .frame(width: width, alignment: frameAlignment)
@@ -46,6 +49,7 @@ final class SwiftUITextFitter {
         let sourceText: NSAttributedString
         let quantizedWidth: Int
         let lineLimit: Int
+        let quantizedLineSpacing: Int
         let position: ReadMorePosition
         let ellipsisText: NSAttributedString
         let readMoreText: NSAttributedString
@@ -80,6 +84,7 @@ final class SwiftUITextFitter {
             rootView: MeasurementView(
                 attributedText: AttributedString(),
                 lineLimit: nil,
+                lineSpacing: 0,
                 alignment: .leading,
                 layoutDirection: .leftToRight,
                 width: 1
@@ -103,6 +108,7 @@ final class SwiftUITextFitter {
         sourceText: NSAttributedString,
         width: CGFloat,
         lineLimit: Int,
+        lineSpacing: CGFloat = 0,
         position: ReadMorePosition,
         ellipsisText: NSAttributedString,
         readMoreText: NSAttributedString,
@@ -115,22 +121,25 @@ final class SwiftUITextFitter {
         omitNewLineReadMore: Bool
     ) -> FitResult {
         guard sourceText.length > 0 else {
-            return FitResult(needsTruncation: false, attributedText: AttributedString())
+            return FitResult(needsTruncation: false, attributedText: AttributedString(), collapsedHeight: 0)
         }
 
+        let sanitizedLineSpacing = max(0, lineSpacing)
         let engine = TextTruncationEngine.shared
         let styledFull = engine.applyingDefaultAttributes(
             to: sourceText,
             font: font,
             textColor: textColor,
             textAlignment: nsAlignment,
-            lineBreakMode: .byWordWrapping
+            lineBreakMode: .byWordWrapping,
+            lineSpacing: sanitizedLineSpacing
         )
 
         guard width > 0, lineLimit > 0 else {
             return FitResult(
                 needsTruncation: false,
-                attributedText: ReadMoreText.swiftUIAttributedString(from: styledFull)
+                attributedText: Self.swiftUIAttributedString(from: styledFull),
+                collapsedHeight: 0
             )
         }
 
@@ -138,6 +147,7 @@ final class SwiftUITextFitter {
             sourceText: NSAttributedString(attributedString: sourceText),
             quantizedWidth: Int((width * 2).rounded()),
             lineLimit: lineLimit,
+            quantizedLineSpacing: Int((sanitizedLineSpacing * 2).rounded()),
             position: position,
             ellipsisText: NSAttributedString(attributedString: ellipsisText),
             readMoreText: NSAttributedString(attributedString: readMoreText),
@@ -154,13 +164,14 @@ final class SwiftUITextFitter {
         }
 
         let direction: LayoutDirection = isRTL ? .rightToLeft : .leftToRight
-        let fullSwiftUIAttr = ReadMoreText.swiftUIAttributedString(from: styledFull)
+        let fullSwiftUIAttr = Self.swiftUIAttributedString(from: styledFull)
 
         // 1. Measure target clamped height ONCE and check whether full text already fits.
         let clampedHeight = measureHeight(
             fullSwiftUIAttr,
             width: width,
             lineLimit: lineLimit,
+            lineSpacing: sanitizedLineSpacing,
             alignment: alignment,
             direction: direction
         )
@@ -168,17 +179,68 @@ final class SwiftUITextFitter {
             fullSwiftUIAttr,
             width: width,
             lineLimit: nil,
+            lineSpacing: sanitizedLineSpacing,
             alignment: alignment,
             direction: direction
         )
 
         if fullHeight <= clampedHeight + 0.5 {
-            let result = FitResult(needsTruncation: false, attributedText: fullSwiftUIAttr)
+            let result = FitResult(
+                needsTruncation: false,
+                attributedText: fullSwiftUIAttr,
+                collapsedHeight: fullHeight
+            )
             cache.setObject(ValueBox(result), forKey: KeyBox(cacheKey))
             return result
         }
 
-        // 2. Fast path: test TextTruncationEngine's baseline candidate (only 1 unlimited measurement).
+        let result = computeTruncatedFit(
+            sourceText: sourceText,
+            styledFull: styledFull,
+            width: width,
+            lineLimit: lineLimit,
+            lineSpacing: sanitizedLineSpacing,
+            position: position,
+            ellipsisText: ellipsisText,
+            readMoreText: readMoreText,
+            linkURL: linkURL,
+            font: font,
+            textColor: textColor,
+            alignment: alignment,
+            nsAlignment: nsAlignment,
+            isRTL: isRTL,
+            omitNewLineReadMore: omitNewLineReadMore,
+            clampedHeight: clampedHeight,
+            direction: direction
+        )
+        cache.setObject(ValueBox(result), forKey: KeyBox(cacheKey))
+        return result
+    }
+}
+
+// MARK: - Private Measurement & Binary Search Helpers
+
+private extension SwiftUITextFitter {
+    func computeTruncatedFit(
+        sourceText: NSAttributedString,
+        styledFull: NSAttributedString,
+        width: CGFloat,
+        lineLimit: Int,
+        lineSpacing: CGFloat,
+        position: ReadMorePosition,
+        ellipsisText: NSAttributedString,
+        readMoreText: NSAttributedString,
+        linkURL: URL?,
+        font: UIFont,
+        textColor: UIColor,
+        alignment: TextAlignment,
+        nsAlignment: NSTextAlignment,
+        isRTL: Bool,
+        omitNewLineReadMore: Bool,
+        clampedHeight: CGFloat,
+        direction: LayoutDirection
+    ) -> FitResult {
+        // Fast path: test TextTruncationEngine's baseline candidate (only 1 unlimited measurement).
         let request = TextTruncationRequest(
             originalText: sourceText,
             containerWidth: width,
@@ -191,34 +253,37 @@ final class SwiftUITextFitter {
             defaultFont: font,
             defaultTextColor: textColor,
             textAlignment: nsAlignment,
+            lineSpacing: lineSpacing,
             isRTL: isRTL,
             omitNewLineReadMoreInText: omitNewLineReadMore
         )
-        let tk2Result = engine.truncate(request)
+        let tk2Result = TextTruncationEngine.shared.truncate(request)
         var initialUpperBound = styledFull.length
 
         if tk2Result.needsTruncation {
-            let tk2SwiftUIAttr = ReadMoreText.swiftUIAttributedString(from: tk2Result.attributedText)
+            let tk2SwiftUIAttr = Self.swiftUIAttributedString(from: tk2Result.attributedText)
             let tk2Height = measureHeight(
                 tk2SwiftUIAttr,
                 width: width,
                 lineLimit: nil,
+                lineSpacing: lineSpacing,
                 alignment: alignment,
                 direction: direction
             )
             if tk2Height <= clampedHeight + 0.5 {
-                let result = FitResult(needsTruncation: true, attributedText: tk2SwiftUIAttr)
-                cache.setObject(ValueBox(result), forKey: KeyBox(cacheKey))
-                return result
+                return FitResult(
+                    needsTruncation: true,
+                    attributedText: tk2SwiftUIAttr,
+                    collapsedHeight: clampedHeight
+                )
             }
 
-            // Narrow upper bound to TK2's prefix length (before ellipsis/readMore) since TK2 already overflowed SwiftUI.
             if let readMoreRange = tk2Result.readMoreRange {
                 initialUpperBound = min(styledFull.length, readMoreRange.location)
             }
         }
 
-        // 3. Exact SwiftUI narrowed binary search using the already-computed `clampedHeight`.
+        // Exact SwiftUI narrowed binary search using the already-computed `clampedHeight`.
         let suffix = buildSuffix(
             styledFull: styledFull,
             position: position,
@@ -237,27 +302,30 @@ final class SwiftUITextFitter {
             initialUpperBound: initialUpperBound,
             targetMaxHeight: clampedHeight + 0.5,
             width: width,
+            lineSpacing: lineSpacing,
             alignment: alignment,
             direction: direction
         )
 
-        let result = FitResult(needsTruncation: true, attributedText: exactAttr)
-        cache.setObject(ValueBox(result), forKey: KeyBox(cacheKey))
-        return result
+        return FitResult(
+            needsTruncation: true,
+            attributedText: exactAttr,
+            collapsedHeight: clampedHeight
+        )
     }
-
-    // MARK: - Private Helpers
 
     private func measureHeight(
         _ attributedText: AttributedString,
         width: CGFloat,
         lineLimit: Int?,
+        lineSpacing: CGFloat,
         alignment: TextAlignment,
         direction: LayoutDirection
     ) -> CGFloat {
         measurementHost.rootView = MeasurementView(
             attributedText: attributedText,
             lineLimit: lineLimit,
+            lineSpacing: lineSpacing,
             alignment: alignment,
             layoutDirection: direction,
             width: width
@@ -273,6 +341,7 @@ final class SwiftUITextFitter {
         initialUpperBound: Int,
         targetMaxHeight: CGFloat,
         width: CGFloat,
+        lineSpacing: CGFloat,
         alignment: TextAlignment,
         direction: LayoutDirection
     ) -> AttributedString {
@@ -284,7 +353,7 @@ final class SwiftUITextFitter {
 
         let probeLow = TextTruncationEngine.safeCharacterBoundary(in: nsString, proposedIndex: low)
         let lowCandidate = composeCandidate(styledFull: styledFull, prefixLength: probeLow, suffix: suffix)
-        if measureHeight(lowCandidate, width: width, lineLimit: nil, alignment: alignment, direction: direction) <= targetMaxHeight {
+        if measureHeight(lowCandidate, width: width, lineLimit: nil, lineSpacing: lineSpacing, alignment: alignment, direction: direction) <= targetMaxHeight {
             bestLength = probeLow
             low = probeLow + 1
         } else {
@@ -297,7 +366,7 @@ final class SwiftUITextFitter {
             let safeMid = TextTruncationEngine.safeCharacterBoundary(in: nsString, proposedIndex: mid)
             let candidate = composeCandidate(styledFull: styledFull, prefixLength: safeMid, suffix: suffix)
 
-            if measureHeight(candidate, width: width, lineLimit: nil, alignment: alignment, direction: direction) <= targetMaxHeight {
+            if measureHeight(candidate, width: width, lineLimit: nil, lineSpacing: lineSpacing, alignment: alignment, direction: direction) <= targetMaxHeight {
                 bestLength = safeMid
                 low = mid + 1
             } else {
@@ -309,7 +378,7 @@ final class SwiftUITextFitter {
             let nextRange = nsString.rangeOfComposedCharacterSequence(at: bestLength)
             let nextEnd = NSMaxRange(nextRange)
             let candidate = composeCandidate(styledFull: styledFull, prefixLength: nextEnd, suffix: suffix)
-            if measureHeight(candidate, width: width, lineLimit: nil, alignment: alignment, direction: direction) <= targetMaxHeight {
+            if measureHeight(candidate, width: width, lineLimit: nil, lineSpacing: lineSpacing, alignment: alignment, direction: direction) <= targetMaxHeight {
                 bestLength = nextEnd
             } else {
                 break
@@ -329,7 +398,38 @@ final class SwiftUITextFitter {
         )
         let combined = NSMutableAttributedString(attributedString: prefix)
         combined.append(suffix)
-        return ReadMoreText.swiftUIAttributedString(from: combined)
+        return Self.swiftUIAttributedString(from: combined)
+    }
+}
+
+extension SwiftUITextFitter {
+    /// Converts an `NSAttributedString` into a SwiftUI `AttributedString` while bridging UIKit visual
+    /// attributes into SwiftUI's attribute scope so link spans retain explicit colors and fonts.
+    static func swiftUIAttributedString(from nsAttributedString: NSAttributedString) -> AttributedString {
+        guard nsAttributedString.length > 0 else {
+            return AttributedString()
+        }
+
+        var attributed = (try? AttributedString(nsAttributedString, including: \.uiKit))
+            ?? AttributedString(nsAttributedString.string)
+
+        for run in attributed.runs {
+            let range = run.range
+            if let uiColor = run.uiKit.foregroundColor {
+                attributed[range].foregroundColor = Color(uiColor: uiColor)
+            }
+            if let uiFont = run.uiKit.font {
+                attributed[range].font = Font(uiFont)
+            }
+            if let bgColor = run.uiKit.backgroundColor {
+                attributed[range].backgroundColor = Color(uiColor: bgColor)
+            }
+            if let underline = run.uiKit.underlineStyle {
+                attributed[range].underlineStyle = Text.LineStyle(nsUnderlineStyle: underline)
+            }
+        }
+
+        return attributed
     }
 
     private func buildSuffix(

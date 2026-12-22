@@ -47,6 +47,7 @@ final class TruncationCache {
         let textAlignmentRaw: Int
         let lineBreakModeRaw: Int
         let quantizedPadding: Int
+        let quantizedLineSpacing: Int
         let isRTL: Bool
         let omitNewLineReadMoreInText: Bool
 
@@ -66,6 +67,7 @@ final class TruncationCache {
             textAlignmentRaw = request.textAlignment.rawValue
             lineBreakModeRaw = request.lineBreakMode.rawValue
             quantizedPadding = Int((request.lineFragmentPadding * 2).rounded())
+            quantizedLineSpacing = Int((request.lineSpacing * 2).rounded())
             isRTL = request.isRTL
             omitNewLineReadMoreInText = request.omitNewLineReadMoreInText
         }

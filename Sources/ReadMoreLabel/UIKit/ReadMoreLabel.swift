@@ -1,8 +1,13 @@
 import UIKit
 
+/// Delegate receiving user-driven expansion and link interaction events from `ReadMoreLabel`.
 @MainActor
 @objc public protocol ReadMoreLabelDelegate: AnyObject {
+    /// Called when the user toggles the label's expanded state via tap or VoiceOver.
     @objc optional func readMoreLabel(_ label: ReadMoreLabel, didChangeExpandedState isExpanded: Bool)
+
+    /// Called when the user taps an embedded `.link` URL inside the label's attributed text.
+    @objc optional func readMoreLabel(_ label: ReadMoreLabel, didTapLink url: URL)
 }
 
 /// UILabel with "Read More" (and optional "Read Less") functionality for truncated text using TextKit 2.
@@ -64,6 +69,25 @@ public class ReadMoreLabel: UILabel {
 
     /// Additional touch padding (in points) around the "Read More" / "Read Less" text for easier tapping.
     @objc public var hitSlop: CGFloat = 8
+
+    /// Controls whether tapping anywhere on the label toggles expansion or only the action text.
+    public var tapBehavior: ReadMoreTapBehavior = .actionOnly
+
+    /// Extra vertical spacing (in points) between lines when no explicit paragraph style is set on the text.
+    /// Intentionally non-`@objc` because `UILabel` defines an internal ObjC `lineSpacing` selector on iOS 16–26.
+    public var lineSpacing: CGFloat = 0 {
+        didSet {
+            let sanitized = max(0, lineSpacing)
+            if lineSpacing != sanitized {
+                lineSpacing = sanitized
+            }
+            guard lineSpacing != oldValue else { return }
+            scheduleDisplayUpdate()
+        }
+    }
+
+    /// Optional closure invoked when the user taps a `.link` URL inside the label's attributed text.
+    public var onLinkTap: ((URL) -> Void)?
 
     // MARK: - Private Properties
 
@@ -264,7 +288,8 @@ public class ReadMoreLabel: UILabel {
 
     override public func layoutSubviews() {
         let width = effectiveLayoutWidth
-        if width > 0, (needsDisplayUpdate || abs(width - state.lastMeasuredWidth) > Self.widthChangeThreshold) {
+        let widthChanged = abs(width - state.lastMeasuredWidth) > Self.widthChangeThreshold
+        if width > 0, needsDisplayUpdate || widthChanged {
             let changed = updateDisplay(forWidth: width)
             if changed {
                 invalidateIntrinsicContentSize()
@@ -304,6 +329,7 @@ public class ReadMoreLabel: UILabel {
                 defaultTextColor: resolvedTextColor,
                 textAlignment: textAlignment,
                 lineBreakMode: lineBreakMode,
+                lineSpacing: lineSpacing,
                 isRTL: isRTL
             )
             return engine.measureSize(
@@ -340,14 +366,17 @@ public class ReadMoreLabel: UILabel {
 
     // MARK: - Public Interface
 
+    /// Programmatically expands the label if its text is expandable.
     public func expand() {
         setExpanded(true)
     }
 
+    /// Programmatically collapses the label to `numberOfLines`.
     public func collapse() {
         setExpanded(false)
     }
 
+    /// Programmatically sets the label's expanded state without notifying `delegate`.
     public func setExpanded(_ expanded: Bool) {
         setExpanded(expanded, notifyDelegate: false)
     }
@@ -358,17 +387,20 @@ public class ReadMoreLabel: UILabel {
         scheduleDisplayUpdate()
     }
 
-    // MARK: - Private Implementation
+}
 
-    private var resolvedFont: UIFont {
+// MARK: - Private Implementation & Display Pipeline
+
+private extension ReadMoreLabel {
+    var resolvedFont: UIFont {
         configuredFont ?? super.font ?? UIFont.preferredFont(forTextStyle: .body)
     }
 
-    private var resolvedTextColor: UIColor? {
+    var resolvedTextColor: UIColor? {
         configuredTextColor ?? super.textColor
     }
 
-    private func setDisplayedAttributedText(_ attributedText: NSAttributedString?) {
+    func setDisplayedAttributedText(_ attributedText: NSAttributedString?) {
         isApplyingDisplayText = true
         super.attributedText = attributedText
         isApplyingDisplayText = false
@@ -497,6 +529,7 @@ public class ReadMoreLabel: UILabel {
             textAlignment: textAlignment,
             lineBreakMode: lineBreakMode,
             lineFragmentPadding: lineFragmentPadding,
+            lineSpacing: lineSpacing,
             isRTL: isRTL
         )
     }
@@ -527,7 +560,8 @@ public class ReadMoreLabel: UILabel {
                 font: resolvedFont,
                 textColor: resolvedTextColor,
                 textAlignment: textAlignment,
-                lineBreakMode: lineBreakMode
+                lineBreakMode: lineBreakMode,
+                lineSpacing: lineSpacing
             )
             state.recordMeasurement(needsTruncation: false, width: width)
             state.readMoreTextRange = nil
@@ -553,6 +587,7 @@ public class ReadMoreLabel: UILabel {
                 defaultTextColor: resolvedTextColor,
                 textAlignment: textAlignment,
                 lineBreakMode: lineBreakMode,
+                lineSpacing: lineSpacing,
                 isRTL: isRTL
             )
             state.readMoreTextRange = nil
@@ -581,16 +616,22 @@ public class ReadMoreLabel: UILabel {
 
     // MARK: - Gesture Handling
 
-    @objc private func handleTapGesture(_ gesture: UITapGestureRecognizer) {
+    @objc func handleTapGesture(_ gesture: UITapGestureRecognizer) {
+        handleTap(at: gesture.location(in: self))
+    }
+}
+
+extension ReadMoreLabel {
+    @discardableResult
+    func handleTap(at location: CGPoint) -> ReadMoreHitTarget {
         ensureMeasurementIfPossible()
 
-        guard isInteractive, let currentAttributedText = super.attributedText,
+        guard let currentAttributedText = super.attributedText,
               currentAttributedText.length > 0, bounds.width > 0
         else {
-            return
+            return .none
         }
 
-        let location = gesture.location(in: self)
         let hitTarget = engine.hitTest(
             at: location,
             in: currentAttributedText,
@@ -605,12 +646,19 @@ public class ReadMoreLabel: UILabel {
         )
 
         switch hitTarget {
+        case let .link(url):
+            onLinkTap?(url)
+            delegate?.readMoreLabel?(self, didTapLink: url)
         case .readMore:
             setExpanded(true, notifyDelegate: true)
         case .readLess:
             setExpanded(false, notifyDelegate: true)
         case .none:
-            break
+            if tapBehavior == .entireView {
+                _ = toggleExpansionFromAccessibility()
+            }
         }
+
+        return hitTarget
     }
 }

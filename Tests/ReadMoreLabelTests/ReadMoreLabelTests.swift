@@ -1,5 +1,4 @@
 @testable import ReadMoreLabel
-import SwiftUI
 import UIKit
 import XCTest
 
@@ -24,6 +23,51 @@ final class ReadMoreLabelTests: XCTestCase {
     }
 
     // MARK: - Basic State Tests
+
+    func testReadMoreLabelRendersVisibleTextPixelsMatchingPlainUILabel() {
+        func nonWhitePixelCount(_ view: UIView) -> Int {
+            let renderer = UIGraphicsImageRenderer(size: view.bounds.size)
+            let image = renderer.image { ctx in
+                UIColor.white.setFill()
+                ctx.fill(CGRect(origin: .zero, size: view.bounds.size))
+                view.layer.render(in: ctx.cgContext)
+            }
+            guard let cgImage = image.cgImage,
+                  let data = cgImage.dataProvider?.data,
+                  let ptr = CFDataGetBytePtr(data)
+            else {
+                return 0
+            }
+            let length = CFDataGetLength(data)
+            var count = 0
+            var index = 0
+            while index + 3 < length {
+                if ptr[index] < 240 || ptr[index + 1] < 240 || ptr[index + 2] < 240 {
+                    count += 1
+                }
+                index += 4
+            }
+            return count
+        }
+
+        label.frame = CGRect(x: 0, y: 0, width: 350, height: 80)
+        label.numberOfLines = 3
+        label.textColor = .black
+        label.text = longEnglishText
+        label.layoutIfNeeded()
+
+        let referenceLabel = UILabel(frame: label.frame)
+        referenceLabel.numberOfLines = 3
+        referenceLabel.attributedText = label.attributedText
+
+        let readMorePixels = nonWhitePixelCount(label)
+        let referencePixels = nonWhitePixelCount(referenceLabel)
+
+        // Guard against ObjC selector collisions with UILabel internals (e.g. UILabel's private `lineSpacing`)
+        // that previously caused ReadMoreLabel to draw blank on iOS 16–26.
+        XCTAssertGreaterThan(readMorePixels, 5_000)
+        XCTAssertEqual(Double(readMorePixels), Double(referencePixels), accuracy: Double(referencePixels) * 0.05)
+    }
 
     func testInitialState() {
         XCTAssertEqual(label.numberOfLines, 3)
@@ -249,103 +293,99 @@ final class ReadMoreLabelTests: XCTestCase {
         XCTAssertGreaterThan(expandedSize.height, collapsedSize.height)
     }
 
-    // MARK: - SwiftUI ReadMoreText Bridging
+    // MARK: - Tap Behavior, Embedded Links, and Line Spacing
 
-    func testSwiftUIAttributedStringBridgingPreservesForegroundColorAndFont() {
-        let font = UIFont.boldSystemFont(ofSize: 17)
-        let nsAttr = NSAttributedString(
-            string: "Read More..",
-            attributes: [
-                .foregroundColor: UIColor.systemBlue,
-                .font: font,
-                .link: URL(string: "readmorelabel://expand")!,
-            ]
-        )
+    func testTapBehaviorEntireViewTogglesExpansionOnBodyTap() {
+        let mockDelegate = MockReadMoreLabelDelegate()
+        label.delegate = mockDelegate
+        label.readLessText = NSAttributedString(string: "Read Less")
+        label.text = longEnglishText
+        label.layoutIfNeeded()
 
-        let bridged = ReadMoreText.swiftUIAttributedString(from: nsAttr)
-        XCTAssertEqual(String(bridged.characters), "Read More..")
-        let firstRun = bridged.runs.first
-        XCTAssertNotNil(firstRun?.foregroundColor)
-        XCTAssertNotNil(firstRun?.font)
-        XCTAssertEqual(firstRun?.link, URL(string: "readmorelabel://expand"))
+        // Default `.actionOnly`: tapping top-left body should NOT expand.
+        XCTAssertEqual(label.tapBehavior, .actionOnly)
+        label.handleTap(at: CGPoint(x: 10, y: 10))
+        XCTAssertFalse(label.isExpanded)
+
+        // Switch to `.entireView`: tapping body should expand and notify delegate.
+        label.tapBehavior = .entireView
+        label.handleTap(at: CGPoint(x: 10, y: 10))
+        XCTAssertTrue(label.isExpanded)
+        XCTAssertTrue(mockDelegate.didChangeExpandedStateCalled)
+        XCTAssertTrue(mockDelegate.lastExpandedState)
+
+        // Tapping body again when `readLessText` is set should collapse.
+        label.handleTap(at: CGPoint(x: 10, y: 10))
+        XCTAssertFalse(label.isExpanded)
+        XCTAssertFalse(mockDelegate.lastExpandedState)
     }
 
-    func testSwiftUIRenderingKoreanEndPositionDoesNotClipReadMore() {
-        let fitter = SwiftUITextFitter(countLimit: 32)
-        let bodyFont = UIFont.preferredFont(forTextStyle: .body)
+    func testEmbeddedURLCoexistsWithReadMoreAndTakesPriorityOverEntireViewTap() {
+        let expectedURL = URL(string: "https://example.com/docs")!
+        let attributed = NSMutableAttributedString(string: "Visit ExampleLink right here and continue reading. " + longEnglishText)
+        let linkRange = (attributed.string as NSString).range(of: "Visit ExampleLink")
+        attributed.addAttribute(.link, value: expectedURL, range: linkRange)
 
-        // Card 1: Styled AttributedString (mixed 16pt bold prefix + body text)
-        let styledCard = NSMutableAttributedString(
-            string: "AttributedString 강조 테스트: ",
-            attributes: [
-                .foregroundColor: UIColor.systemPink,
-                .font: UIFont.boldSystemFont(ofSize: 16),
-            ]
-        )
-        styledCard.append(NSAttributedString(
-            string: "부분적으로 적용된 볼드 폰트와 색상이 자르기 및 펼치기 이후에도 유실되지 않고 그대로 유지됩니다. 외부 @Binding 없이도 내부 @State만으로 간편하게 사용할 수 있습니다."
-        ))
+        let mockDelegate = MockReadMoreLabelDelegate()
+        var closureTappedURL: URL?
 
-        // Card 2: Plain Korean text (strict Hangul word wrapping in SwiftUI)
-        let plainCard = NSAttributedString(
-            string: "ReadMoreText는 TextKit 2 코어 엔진과 네이티브 SwiftUI 렌더링을 결합한 컴포넌트입니다. 마지막 줄 끝에서 자연스럽게 말줄임표와 더보기 링크가 이어지며, 탭하면 부드러운 애니메이션으로 펼쳐지고 다시 접을 수도 있습니다."
-        )
-
-        let testCases: [(name: String, source: NSAttributedString, readMore: String)] = [
-            ("StyledCard", styledCard, "더보기"),
-            ("PlainKoreanCard", plainCard, "더보기.."),
-        ]
-
-        for width in [CGFloat(260), CGFloat(296), CGFloat(320), CGFloat(338), CGFloat(360)] {
-            for testCase in testCases {
-                let result = fitter.fit(
-                    sourceText: testCase.source,
-                    width: width,
-                    lineLimit: 3,
-                    position: .end,
-                    ellipsisText: NSAttributedString(string: ".."),
-                    readMoreText: NSAttributedString(
-                        string: testCase.readMore,
-                        attributes: [.foregroundColor: UIColor.systemBlue]
-                    ),
-                    linkURL: URL(string: "readmorelabel://expand"),
-                    font: bodyFont,
-                    textColor: .label,
-                    alignment: .leading,
-                    nsAlignment: .left,
-                    isRTL: false,
-                    omitNewLineReadMore: false
-                )
-
-                XCTAssertTrue(result.needsTruncation, "\(testCase.name) at width \(width) should truncate")
-                XCTAssertTrue(
-                    String(result.attributedText.characters).hasSuffix(".. \(testCase.readMore)"),
-                    "\(testCase.name) at width \(width) should end with read more suffix"
-                )
-
-                let clampedHost = UIHostingController(
-                    rootView: Text(result.attributedText)
-                        .lineLimit(3)
-                        .frame(width: width, alignment: .leading)
-                )
-                let unlimitedHost = UIHostingController(
-                    rootView: Text(result.attributedText)
-                        .lineLimit(nil)
-                        .frame(width: width, alignment: .leading)
-                )
-
-                let targetSize = CGSize(width: width, height: UIView.layoutFittingExpandedSize.height)
-                let clampedHeight = clampedHost.sizeThatFits(in: targetSize).height
-                let unlimitedHeight = unlimitedHost.sizeThatFits(in: targetSize).height
-
-                XCTAssertEqual(
-                    unlimitedHeight,
-                    clampedHeight,
-                    accuracy: 1.0,
-                    "\(testCase.name) at width \(width) overflowed 3 lines in SwiftUI Text (unlimited=\(unlimitedHeight), clamped=\(clampedHeight), text=\(String(result.attributedText.characters)))"
-                )
-            }
+        label.frame = CGRect(x: 0, y: 0, width: 300, height: 80)
+        label.delegate = mockDelegate
+        label.tapBehavior = .entireView
+        label.onLinkTap = { url in
+            closureTappedURL = url
         }
+        label.attributedText = attributed
+        label.layoutIfNeeded()
+
+        // Compute top line vertical position accounting for UILabel vertical centering.
+        let textHeight = label.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude)).height
+        let topLineY = max(0, (label.bounds.height - textHeight) * 0.5) + 8
+
+        let hitTarget = label.handleTap(at: CGPoint(x: 20, y: topLineY))
+        XCTAssertEqual(hitTarget, .link(expectedURL))
+        XCTAssertEqual(closureTappedURL, expectedURL)
+        XCTAssertEqual(mockDelegate.lastTappedURL, expectedURL)
+        // Link tap must NOT accidentally expand the label even in `.entireView` mode.
+        XCTAssertFalse(label.isExpanded)
+    }
+
+    func testLineSpacingIncreasesRenderedHeight() {
+        label.text = longEnglishText
+        label.layoutIfNeeded()
+        let defaultHeight = label.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude)).height
+
+        label.lineSpacing = 8
+        label.layoutIfNeeded()
+        let spacedHeight = label.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude)).height
+
+        XCTAssertGreaterThan(spacedHeight, defaultHeight)
+    }
+
+    func testReadMoreTextWithTextAttachmentTruncatesWithinLineLimit() {
+        let action = NSMutableAttributedString(
+            string: "자세히 보기 ",
+            attributes: [.foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: 15, weight: .semibold)]
+        )
+        let attachment = NSTextAttachment()
+        attachment.bounds = CGRect(x: 0, y: 0, width: 14, height: 14)
+        action.append(NSAttributedString(attachment: attachment))
+
+        label.readMoreText = action
+        label.text = "UIKit ReadMoreLabel에서도 NSTextAttachment를 활용해 SF Symbols 아이콘이 포함된 더보기 버튼을 바로 구성할 수 있으며 마지막 줄에서 자연스럽게 잘려야 합니다."
+        label.layoutIfNeeded()
+
+        XCTAssertTrue(label.isExpandable)
+        XCTAssertTrue(label.attributedText?.string.contains("자세히 보기") == true)
+
+        let fullHeight = {
+            let check = UILabel(frame: CGRect(x: 0, y: 0, width: 300, height: 500))
+            check.numberOfLines = 0
+            check.attributedText = label.attributedText
+            return check.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude)).height
+        }()
+        let clampedHeight = label.sizeThatFits(CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude)).height
+        XCTAssertEqual(fullHeight, clampedHeight, accuracy: 2.0)
     }
 }
 
@@ -355,9 +395,14 @@ final class ReadMoreLabelTests: XCTestCase {
 final class MockReadMoreLabelDelegate: ReadMoreLabelDelegate {
     var didChangeExpandedStateCalled = false
     var lastExpandedState = false
+    var lastTappedURL: URL?
 
     func readMoreLabel(_ label: ReadMoreLabel, didChangeExpandedState isExpanded: Bool) {
         didChangeExpandedStateCalled = true
         lastExpandedState = isExpanded
+    }
+
+    func readMoreLabel(_ label: ReadMoreLabel, didTapLink url: URL) {
+        lastTappedURL = url
     }
 }

@@ -64,8 +64,8 @@ class TableViewCell: UITableViewCell {
                    delegate: ReadMoreLabelDelegate?)
     {
         readMoreLabel.delegate = delegate
-        readMoreLabel.text = sampleData.text
         readMoreLabel.readMorePosition = sampleData.position
+        readMoreLabel.tapBehavior = sampleData.tapBehavior
 
         if sampleData.language == "ar" {
             readMoreLabel.textAlignment = .right
@@ -73,6 +73,12 @@ class TableViewCell: UITableViewCell {
         } else {
             readMoreLabel.textAlignment = .natural
             readMoreLabel.semanticContentAttribute = .unspecified
+        }
+
+        if let attributed = sampleData.attributedText {
+            readMoreLabel.attributedText = attributed
+        } else {
+            readMoreLabel.text = sampleData.text
         }
 
         Self.styleProvider.applyStyle(sampleData.style, to: readMoreLabel, with: sampleData)

@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
   spec.name         = "ReadMoreLabel"
-  spec.version      = "0.3.0"
+  spec.version      = "1.0.0"
   spec.summary      = "An expandable UILabel and SwiftUI ReadMoreText with read more/less functionality using TextKit 2"
   spec.description  = <<-DESC
     ReadMoreLabel provides both a UIKit UILabel subclass (ReadMoreLabel) and a native SwiftUI view (ReadMoreText)
@@ -8,8 +8,9 @@ Pod::Spec.new do |spec|
 
     Features:
     - UIKit ReadMoreLabel and SwiftUI ReadMoreText sharing a TextKit 2 core engine
-    - Customizable "read more", optional "read less", and ellipsis text with attributed styling
-    - Inline (.end) and new-line (.newLine) action placement
+    - Customizable "read more", optional "read less", ellipsis, lineSpacing, and tapBehavior (.actionOnly / .entireView)
+    - Inline (.end), new-line (.newLine), SwiftUI custom @ViewBuilder actions (.readMoreAction), and UIKit NSTextAttachment icon support
+    - Embedded .link URL coexistence with Read More / Read Less actions
     - Full RTL / BiDi, composed emoji, VoiceOver, and Dynamic Type support
     - Built-in truncation caching and coalesced layout updates for smooth list scrolling
     - Interface Builder support with @IBDesignable
